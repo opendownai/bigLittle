@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-11-29T00:30:37.228710+00:00",
+  "input": {
+    "calendarYears": 3,
+    "dataSha256": "6cb3839e4e4ebe61cac79f64bbce2328d762a880f3da8d003faabb7616dd3c3d",
+    "drawCount": 438,
+    "latestDate": "2026-11-28",
+    "latestIssue": "26136"
+  },
+  "issue": "26137",
+  "model": {
+    "checkpointSha256": "a95592752f6356bcb02bfd5bf7187780f8bd468a70a53b542295629b6b8eb2a1",
+    "config": {
+      "dim": 64,
+      "heads": 4,
+      "hidden": 128,
+      "layers": 2,
+      "sequence": 64,
+      "step": 4000,
+      "vocab": 48
+    },
+    "trainingDataSha256": "e1496cfbfcaafc8072ebd1176108fffe2250b65b819213829bb95d9c4c85071d"
+  },
+  "prediction": {
+    "back": [
+      1,
+      8
+    ],
+    "front": [
+      3,
+      6,
+      10,
+      18,
+      26
+    ],
+    "method": "ane_autoregressive_masked"
+  },
+  "recordPath": "predictions/26137.json",
+  "scheduledDateEstimate": "2026-11-30",
+  "schemaVersion": 1,
+  "status": "pending"
+}
