@@ -1,0 +1,12 @@
+Lottery Prediction
+Generated on: 2026-12-04
+For draw: 26139
+Scheduled date estimate: 2026-12-05 (休市日除外)
+Based on data through: 26138 (2026-12-02)
+Data SHA-256: e4c3dfdbb67bb4626f32eb7b19a297425c3859d28d90c67deac263e5f447b96e
+Model SHA-256: 4671dc6405f5f47f0b6f01e8407225c96a5f0a1fb4cb703403030c66bde91584
+Method: ane_autoregressive_masked
+
+ 1. 03 09 10 18 26 + 01 08 (ane_autoregressive_masked)
+
+This record was generated before the target draw. After the draw, write a separate result analysis and do not replace these numbers.
