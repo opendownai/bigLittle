@@ -1,5 +1,5 @@
 {
-  "checkpointSha256": "a26d74d9bb9ca4285700f497a7359cc3e71b84de98357f40c7cc0473ee9ff091",
+  "checkpointSha256": "014e32eb033b16c732e0b6485315138f24ec60a5cb8e989f2ad4ebf6800c26a2",
   "config": {
     "dim": 64,
     "heads": 4,
@@ -9,12 +9,12 @@
     "step": 4000,
     "vocab": 48
   },
-  "latestDate": "2026-12-07",
-  "latestIssue": "26140",
+  "latestDate": "2026-12-09",
+  "latestIssue": "26141",
   "schemaVersion": 1,
-  "sourceDataSha256": "cddc13ccfe5b7afe2823c7ae3b91e3668524d4e30efef22524cd4dbe3b2834e2",
-  "sourceDrawCount": 442,
-  "trainedAt": "2026-12-08T14:45:36.896974+00:00",
-  "trainingDataSha256": "3ec636763b4438ca5031e8b227c1775e54e520a818b25457197707c33330f5e9",
-  "trainingDrawCount": 442
+  "sourceDataSha256": "fd65fbd16f9932c508555c3a0e7c36536afa50db03e4043bb9cc80486b466725",
+  "sourceDrawCount": 443,
+  "trainedAt": "2026-12-10T14:45:34.330652+00:00",
+  "trainingDataSha256": "7989d993660f0959c3afd7ea8d9a169c44e7c802b2b8d2f18955068329ac39eb",
+  "trainingDrawCount": 443
 }
