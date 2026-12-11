@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T14:45:14.333267+00:00",
+  "generatedAt": "2026-12-11T14:45:10.891059+00:00",
   "verification": {
     "result": "exact_match",
     "fullHistoryComparedRecords": 2959,
@@ -26,7 +26,7 @@
     "githubFullHistory": {
       "url": "https://raw.githubusercontent.com/yangxb919/lottery-data/main/data/dlt.json",
       "host": "raw.githubusercontent.com",
-      "commit": "72a85e8b2e62b0b84d7453c440815f6e06fffc24",
+      "commit": "b55cacfa1b7d12efed95918696e4ab06bf13e3e7",
       "declaredUpstream": [
         "500.com"
       ]
