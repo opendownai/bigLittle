@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T14:45:16.147567+00:00",
+  "generatedAt": "2026-12-17T00:30:38.271354+00:00",
   "verification": {
     "result": "exact_match",
-    "fullHistoryComparedRecords": 2961,
+    "fullHistoryComparedRecords": 2962,
     "officialSnapshotComparedRecords": 2845,
     "duplicateIssues": 0,
     "missingIssuesWithinYears": 0
@@ -15,18 +15,18 @@
     "throughYear": 2026
   },
   "dataset": {
-    "records": 445,
+    "records": 446,
     "firstIssue": "24001",
     "firstDate": "2024-01-01",
-    "latestIssue": "26143",
-    "latestDate": "2026-12-14",
-    "sha256": "9335db5b74ebc589d67c58e1869c7a042936e28a2acd66f7b49985568fdd6c45"
+    "latestIssue": "26144",
+    "latestDate": "2026-12-16",
+    "sha256": "66b65ff009e0801cee456d4fdd92a812c6b20aa0d02672195acbf7baa9f2d42c"
   },
   "sources": {
     "githubFullHistory": {
       "url": "https://raw.githubusercontent.com/yangxb919/lottery-data/main/data/dlt.json",
       "host": "raw.githubusercontent.com",
-      "commit": "b1cb2a694a0d02d501b3b4e327355b27bb9b8c16",
+      "commit": null,
       "declaredUpstream": [
         "500.com"
       ]
@@ -41,7 +41,7 @@
       "host": "webapi.sporttery.cn",
       "gameNo": "85",
       "pages": 30,
-      "records": 2961
+      "records": 2962
     }
   }
 }
