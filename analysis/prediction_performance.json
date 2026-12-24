@@ -1,6 +1,6 @@
 {
-  "averageTotalHits": 1.1833333333333333,
-  "evaluatedPredictions": 60,
+  "averageTotalHits": 1.1967213114754098,
+  "evaluatedPredictions": 61,
   "issues": [
     "26085",
     "26086",
@@ -61,12 +61,13 @@
     "26143",
     "26144",
     "26145",
-    "26146"
+    "26146",
+    "26147"
   ],
   "schemaVersion": 1,
   "tierCounts": {
     "七等奖": 5,
-    "未中奖": 55
+    "未中奖": 56
   },
   "winningPredictions": 5
 }
