@@ -47,6 +47,9 @@ DEFAULT_OFFICIAL_URL = (
 ISSUE_PATTERN = re.compile(r"^\d{5}$")
 
 
+MIRROR_DELAY_DAYS = 2
+
+
 class DataValidationError(RuntimeError):
     """Raised when a source cannot prove a complete, consistent dataset."""
 
@@ -232,6 +235,27 @@ def compare_exact(
         )
 
 
+def draws_awaiting_mirror(
+    official: list[dict[str, Any]],
+    mirror: list[dict[str, Any]],
+    today: date,
+) -> list[str]:
+    """Issues the official API already has but the GitHub mirror has not published.
+
+    The mirror is refreshed hours after each draw, so the evening run normally
+    sees one extra official issue. Older gaps are not a delay: those are left
+    to compare_exact, which rejects them.
+    """
+    mirror_latest = max(draw["issueNumber"] for draw in mirror)
+    newer = [draw for draw in official if draw["issueNumber"] > mirror_latest]
+    if any(
+        (today - date.fromisoformat(draw["date"])).days > MIRROR_DELAY_DAYS
+        for draw in newer
+    ):
+        return []
+    return [draw["issueNumber"] for draw in newer]
+
+
 def fetch_official_history(
     session: requests.Session,
     url: str,
@@ -407,6 +431,21 @@ def main() -> int:
     official_draws = validate_draws(
         normalize_official(official_rows), "official Sporttery API"
     )
+
+    awaiting = draws_awaiting_mirror(official_draws, github_draws, date.today())
+    if awaiting and args.output.exists():
+        # Everything else must still match before the delay is accepted.
+        compare_exact(
+            [d for d in official_draws if d["issueNumber"] not in awaiting],
+            github_draws,
+            "official Sporttery API",
+            "GitHub full history",
+        )
+        print(
+            "GitHub mirror has not published issue(s) "
+            f"{', '.join(awaiting)} yet; keeping the current dataset until the next run"
+        )
+        return 0
 
     compare_exact(
         official_draws,
