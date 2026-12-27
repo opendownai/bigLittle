@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -48,6 +49,8 @@ ISSUE_PATTERN = re.compile(r"^\d{5}$")
 
 
 MIRROR_DELAY_DAYS = 2
+# Seconds to wait before each repeat of a broken download.
+RETRY_WAITS = (3, 10, 30)
 
 
 class DataValidationError(RuntimeError):
@@ -80,9 +83,28 @@ def build_session(retries: int) -> requests.Session:
 def fetch_json(
     session: requests.Session, url: str, timeout: float, params: dict[str, Any] | None = None
 ) -> Any:
-    response = session.get(url, params=params, timeout=timeout)
-    response.raise_for_status()
-    return response.json()
+    """Download JSON, starting over when the transfer stalls or breaks.
+
+    The session's own retries stop once the headers arrive, so a body that
+    hangs half way has to be repeated here. An HTTP refusal is final.
+    """
+    for wait in (*RETRY_WAITS, None):
+        try:
+            response = session.get(url, params=params, timeout=timeout)
+            response.raise_for_status()
+            return response.json()
+        except requests.HTTPError:
+            raise
+        except requests.RequestException as error:
+            if wait is None:
+                raise
+            print(
+                f"Download from {source_host(url)} failed "
+                f"({type(error).__name__}), retrying in {wait}s",
+                flush=True,
+            )
+            time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def normalize_draw(

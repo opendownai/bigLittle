@@ -101,6 +101,7 @@ python3 automation/manage_schedule.py status
 
 ```bash
 python3 automation/test_prediction_cycle.py
+python3 automation/test_update_data.py
 ```
 
 LaunchAgent 会在一次闭环完整成功后提交并推送，但只暂存数据与来源清单、模型哈希、
