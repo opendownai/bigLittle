@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -14,7 +16,7 @@ import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -23,12 +25,24 @@ DATA_PATH = PROJECT_ROOT / "data" / "dlt_merged.json"
 DATA_MANIFEST_PATH = PROJECT_ROOT / "data" / "dlt_merged.manifest.json"
 LOCK_PATH = PROJECT_ROOT / "data" / ".prediction_cycle.lock"
 ISSUE_NAME = re.compile(r"^\d{5}$")
+STAKE_YUAN = 2
+METHOD_NAMES = {
+    "ane_autoregressive_masked": "模型号",
+    "random_seeded": "随机号",
+}
 
 sys.path.insert(0, str(PROJECT_ROOT))
 from models.ane_lottery_evaluator import (  # noqa: E402
+    evaluate_random_gate,
     file_sha256,
     load_checkpoint,
     predict_next_from_files,
+)
+from update_dlt_data import (  # noqa: E402
+    DEFAULT_OFFICIAL_URL,
+    build_session,
+    fetch_json,
+    validate_official_page,
 )
 
 
@@ -108,6 +122,7 @@ def publishable_paths(config: dict[str, Any]) -> list[Path]:
     candidates.extend(sorted(analysis_directory.glob("*_result.json")))
     candidates.extend(sorted(analysis_directory.glob("*_result.md")))
     candidates.append(analysis_directory / "prediction_performance.json")
+    candidates.append(analysis_directory / "prediction_performance.md")
     return sorted({path for path in candidates if path.exists()})
 
 
@@ -244,6 +259,8 @@ def evaluate_prediction(
         "totalHits": front_hits + back_hits,
         "condition": condition,
         "prizeTier": tier,
+        "stakeYuan": STAKE_YUAN,
+        "prizeYuan": None if tier else 0,
         "ruleVersion": rule["id"] if rule else None,
         "ruleSource": rule["source"] if rule else None,
         "evaluatedAt": datetime.now(timezone.utc).isoformat(),
@@ -263,6 +280,8 @@ def result_markdown(result: dict[str, Any]) -> str:
     actual_numbers = " ".join(f"{value:02d}" for value in actual["front"])
     actual_back = " ".join(f"{value:02d}" for value in actual["back"])
     tier = result["prizeTier"] or "未中奖"
+    prize = prize_yuan(result)
+    prize_text = "等官方公布" if prize is None else f"{prize:,} 元"
     return (
         f"# 大乐透 {result['issue']} 期预测结果\n\n"
         f"- 开奖日期：{result['drawDate']}\n"
@@ -272,17 +291,173 @@ def result_markdown(result: dict[str, Any]) -> str:
         f"合计 {result['totalHits']}\n"
         f"- 命中组合：`{result['condition']}`\n"
         f"- 结果：{tier}\n"
+        f"- 投入：{STAKE_YUAN} 元\n"
+        f"- 奖金：{prize_text}\n"
         f"- 规则版本：`{result['ruleVersion'] or '未配置'}`\n\n"
         "奖金、浮动奖金额和派奖金额以当期官方公告为准。\n"
     )
 
 
-def rebuild_performance_summary(analysis_directory: Path) -> None:
-    results = []
+def prize_yuan(result: dict[str, Any]) -> int | None:
+    """Prize for one basic ticket; None while the official amount is unknown."""
+    if result["prizeTier"] is None:
+        return 0
+    value = result.get("prizeYuan")
+    return None if value is None else int(value)
+
+
+def parse_official_prize(row: dict[str, Any], tier: str) -> int | None:
+    """Basic-stake prize of a tier, without the extra-stake (追加) rows."""
+    levels = row.get("prizeLevelList")
+    for level in levels if isinstance(levels, list) else []:
+        if not isinstance(level, dict):
+            continue
+        if str(level.get("prizeLevel", "")).strip() == tier:
+            amount = str(level.get("stakeAmount", "")).replace(",", "").strip()
+            if re.fullmatch(r"\d+(\.0+)?", amount) and float(amount) > 0:
+                return int(float(amount))
+    return None
+
+
+def fetch_official_rows(issues: set[str]) -> dict[str, dict[str, Any]]:
+    """Read official result pages, newest first, until every issue is found."""
+    session = build_session(3)
+    found: dict[str, dict[str, Any]] = {}
+    page_number = 1
+    while True:
+        value = validate_official_page(
+            fetch_json(
+                session,
+                DEFAULT_OFFICIAL_URL,
+                30,
+                {
+                    "gameNo": "85",
+                    "provinceId": "0",
+                    "pageSize": "30",
+                    "isVerify": "1",
+                    "pageNo": str(page_number),
+                },
+            ),
+            page_number,
+        )
+        numbers = []
+        for row in value["list"]:
+            issue = str(row["lotteryDrawNum"])
+            numbers.append(issue)
+            if issue in issues:
+                found[issue] = row
+        if (
+            issues <= found.keys()
+            or not numbers
+            or min(numbers) <= min(issues)
+            or page_number >= int(value["pages"])
+        ):
+            return found
+        page_number += 1
+
+
+def load_results(analysis_directory: Path) -> list[tuple[Path, dict[str, Any]]]:
+    loaded = []
     for path in sorted(analysis_directory.glob("*_result.json")):
         value = read_json(path)
         if value.get("schemaVersion") == 1:
-            results.append(value)
+            loaded.append((path, value))
+    return loaded
+
+
+def fill_missing_prizes(
+    analysis_directory: Path,
+    fetch_rows: Callable[[set[str]], dict[str, dict[str, Any]]],
+) -> int:
+    """Add official prize amounts to winning results that still lack one.
+
+    The ledger must never block a prediction, so an unreachable source only
+    leaves the amount pending for the next run.
+    """
+    pending = [
+        (path, result)
+        for path, result in load_results(analysis_directory)
+        if prize_yuan(result) is None
+    ]
+    if not pending:
+        return 0
+    try:
+        rows = fetch_rows({result["issue"] for _, result in pending})
+    except Exception as error:  # noqa: BLE001
+        print(f"Prize amounts unavailable, will retry next run: {error}")
+        return 0
+    filled = 0
+    for path, result in pending:
+        row = rows.get(result["issue"])
+        amount = parse_official_prize(row, result["prizeTier"]) if row else None
+        if amount is None:
+            print(f"Prize for {result['issue']} is not published yet")
+            continue
+        result["stakeYuan"] = STAKE_YUAN
+        result["prizeYuan"] = amount
+        # JSON last: it marks the prize as filled, so an interruption between
+        # the two writes is repaired by the next run.
+        atomic_write_text(path.with_suffix(".md"), result_markdown(result))
+        atomic_write_json(path, result)
+        filled += 1
+    return filled
+
+
+def ledger(results: list[dict[str, Any]]) -> dict[str, Any]:
+    prizes = [prize_yuan(result) for result in results]
+    stake = STAKE_YUAN * len(results)
+    prize = sum(value for value in prizes if value is not None)
+    return {
+        "predictions": len(results),
+        "stakeYuan": stake,
+        "prizeYuan": prize,
+        "netYuan": prize - stake,
+        "averageTotalHits": (
+            sum(int(result["totalHits"]) for result in results) / len(results)
+        ),
+        "prizePendingIssues": [
+            result["issue"]
+            for result, value in zip(results, prizes)
+            if value is None
+        ],
+    }
+
+
+def performance_markdown(
+    results: list[dict[str, Any]],
+    total: dict[str, Any],
+    by_method: dict[str, dict[str, Any]],
+) -> str:
+    lines = [
+        "# 大乐透预测总账",
+        "",
+        f"{results[0]['issue']}～{results[-1]['issue']}，共 {len(results)} 期。"
+        f"按每期 1 注 {STAKE_YUAN} 元推算，不代表实际购票。",
+        "",
+        "| 选号方式 | 期数 | 投入 | 奖金 | 净盈亏 | 平均命中（随机 1.05） |",
+        "|---|---|---|---|---|---|",
+    ]
+    rows = [
+        (METHOD_NAMES.get(method, method), value)
+        for method, value in sorted(by_method.items())
+    ]
+    for name, value in [*rows, ("合计", total)]:
+        lines.append(
+            f"| {name} | {value['predictions']} | {value['stakeYuan']:,} 元 "
+            f"| {value['prizeYuan']:,} 元 | {value['netYuan']:+,} 元 "
+            f"| {value['averageTotalHits']:.2f} |"
+        )
+    if total["prizePendingIssues"]:
+        lines += [
+            "",
+            "奖金等官方公布、暂未计入："
+            + "、".join(total["prizePendingIssues"]),
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def rebuild_performance_summary(analysis_directory: Path) -> None:
+    results = [result for _, result in load_results(analysis_directory)]
     if not results:
         return
     total_hits = sum(int(result["totalHits"]) for result in results)
@@ -291,6 +466,13 @@ def rebuild_performance_summary(analysis_directory: Path) -> None:
     for result in results:
         tier = result["prizeTier"] or "未中奖"
         tier_counts[tier] = tier_counts.get(tier, 0) + 1
+    by_method: dict[str, list[dict[str, Any]]] = {}
+    for result in results:
+        by_method.setdefault(result["prediction"]["method"], []).append(result)
+    total = ledger(results)
+    method_totals = {
+        method: ledger(values) for method, values in by_method.items()
+    }
     summary = {
         "schemaVersion": 1,
         "evaluatedPredictions": len(results),
@@ -298,9 +480,20 @@ def rebuild_performance_summary(analysis_directory: Path) -> None:
         "averageTotalHits": total_hits / len(results),
         "tierCounts": tier_counts,
         "issues": [result["issue"] for result in results],
+        "ledger": total,
+        "ledgerByMethod": method_totals,
     }
     atomic_write_json(
         analysis_directory / "prediction_performance.json", summary
+    )
+    atomic_write_text(
+        analysis_directory / "prediction_performance.md",
+        performance_markdown(results, total, method_totals),
+    )
+    print(
+        f"Ledger: {total['predictions']} predictions, "
+        f"stake {total['stakeYuan']} yuan, prize {total['prizeYuan']} yuan, "
+        f"net {total['netYuan']:+} yuan"
     )
 
 
@@ -334,8 +527,6 @@ def evaluate_pending(
             f"({result['prizeTier'] or '未中奖'})"
         )
         evaluated += 1
-    if evaluated and not dry_run:
-        rebuild_performance_summary(analysis_directory)
     return evaluated
 
 
@@ -430,10 +621,81 @@ def train_deployment(
     return checkpoint_path, training_manifest_path, deployment_manifest
 
 
+def run_random_gate(config: dict[str, Any]) -> dict[str, Any]:
+    """Train without the latest draws, then test on exactly those draws."""
+    ane_config = config["ane"]
+    gate_config = ane_config["randomGate"]
+    steps = int(ane_config["steps"])
+    snapshot_directory = PROJECT_ROOT / "ane_training" / "gate"
+    snapshot = snapshot_directory / f"step_{steps:06d}.bin"
+    snapshot.unlink(missing_ok=True)
+    data_path = PROJECT_ROOT / "data" / "lottery_gate.bin"
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "LOTTERY_DATA_PATH": str(data_path),
+            "LOTTERY_HOLDOUT_DRAWS": str(int(gate_config["holdoutDraws"])),
+            "LOTTERY_TRAIN_STEPS": str(steps),
+            "LOTTERY_TRAIN_SAVE_EVERY": str(steps),
+            "LOTTERY_SNAPSHOT_DIR": str(snapshot_directory),
+        }
+    )
+    run_command(
+        [str(PROJECT_ROOT / "start_training.sh"), "scratch"],
+        environment=environment,
+    )
+    gate = evaluate_random_gate(
+        DATA_PATH,
+        snapshot,
+        data_path.with_name(data_path.name + ".manifest.json"),
+        float(gate_config["maxFalsePass"]),
+    )
+    print(
+        f"Random gate {'passed' if gate['passed'] else 'not passed'}: "
+        f"loss gap {gate['lossGapVsRandom']:+.4f} "
+        f"± {gate['standardError']:.4f} on {gate['draws']} unseen draws"
+    )
+    return gate
+
+
+def seeded_random_pick(data_sha256: str, issue: str) -> dict[str, Any]:
+    """Random numbers fixed by data and issue, so a rerun cannot re-roll them."""
+    digest = hashlib.sha256(f"{data_sha256}:{issue}".encode()).digest()
+    generator = random.Random(int.from_bytes(digest, "big"))
+    return {
+        "front": sorted(generator.sample(range(1, 36), 5)),
+        "back": sorted(generator.sample(range(1, 13), 2)),
+        "method": "random_seeded",
+    }
+
+
+def choose_prediction(
+    gate: dict[str, Any],
+    model_pick: dict[str, Any],
+    data_sha256: str,
+    issue: str,
+) -> dict[str, Any]:
+    if gate["passed"]:
+        return model_pick
+    return seeded_random_pick(data_sha256, issue)
+
+
 def prediction_text(record: dict[str, Any]) -> str:
     prediction = record["prediction"]
     front = " ".join(f"{value:02d}" for value in prediction["front"])
     back = " ".join(f"{value:02d}" for value in prediction["back"])
+    gate = record["randomGate"]
+    pick = record["modelPick"]
+    model_numbers = (
+        " ".join(f"{value:02d}" for value in pick["front"])
+        + " + "
+        + " ".join(f"{value:02d}" for value in pick["back"])
+    )
+    gate_text = (
+        "模型在没见过的期数上明显好过随机，本期用模型号"
+        if gate["passed"]
+        else "模型没有明显好过随机，本期用随机号"
+    )
     return (
         "Lottery Prediction\n"
         f"Generated on: {record['generatedAt'][:10]}\n"
@@ -446,6 +708,10 @@ def prediction_text(record: dict[str, Any]) -> str:
         f"Model SHA-256: {record['model']['checkpointSha256']}\n"
         f"Method: {prediction['method']}\n\n"
         f" 1. {front} + {back} ({prediction['method']})\n\n"
+        f"随机检验: {gate_text}（最近 {gate['draws']} 期，"
+        f"与随机的差距 {gate['lossGapVsRandom']:+.4f} "
+        f"± {gate['standardError']:.4f}，负数才算更好）\n"
+        f"模型原本选的号: {model_numbers}\n\n"
         "This record was generated before the target draw. After the draw, "
         "write a separate result analysis and do not replace these numbers.\n"
     )
@@ -458,6 +724,9 @@ def generate_next_prediction(
     target_issue: str,
 ) -> dict[str, Any]:
     paths = config["paths"]
+    # The gate trains first: both runs share one resumable checkpoint, and the
+    # deployed full-data model must be the one left in place.
+    gate = run_random_gate(config)
     checkpoint_path, training_manifest_path, deployment = train_deployment(
         config, str(latest_draw["issueNumber"])
     )
@@ -468,6 +737,9 @@ def generate_next_prediction(
         training_manifest_path,
         deployment_manifest_path,
     )
+    model_pick = {
+        key: prediction[key] for key in ("front", "back", "method")
+    }
     data_manifest = read_json(DATA_MANIFEST_PATH)
     record = {
         "schemaVersion": 1,
@@ -488,11 +760,14 @@ def generate_next_prediction(
             "trainingDataSha256": deployment["trainingDataSha256"],
             "config": deployment["config"],
         },
-        "prediction": {
-            "front": prediction["front"],
-            "back": prediction["back"],
-            "method": prediction["method"],
-        },
+        "randomGate": gate,
+        "modelPick": model_pick,
+        "prediction": choose_prediction(
+            gate,
+            model_pick,
+            str(data_manifest["dataset"]["sha256"]),
+            target_issue,
+        ),
     }
     predictions_directory = project_path(paths["predictions"])
     human_directory = project_path(paths["humanPredictions"])
@@ -552,6 +827,10 @@ def main() -> int:
             rules,
             args.dry_run,
         )
+        if not args.dry_run:
+            if not args.skip_update:
+                fill_missing_prizes(analysis_directory, fetch_official_rows)
+            rebuild_performance_summary(analysis_directory)
 
         latest_draw = draws[-1]
         scheduled_date = next_scheduled_date(
@@ -592,7 +871,10 @@ def main() -> int:
         back = " ".join(
             f"{value:02d}" for value in record["prediction"]["back"]
         )
-        print(f"Created prediction {target_issue}: {front} + {back}")
+        print(
+            f"Created prediction {target_issue}: {front} + {back} "
+            f"({record['prediction']['method']})"
+        )
         publish_cycle_changes(
             config,
             str(latest_draw["issueNumber"]),

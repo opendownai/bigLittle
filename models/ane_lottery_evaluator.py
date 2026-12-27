@@ -473,6 +473,76 @@ def evaluate_range(
     }
 
 
+def uniform_number_nll() -> float:
+    """Loss of a guesser that treats every combination as equally likely."""
+    combinations = math.comb(FRONT_SIZE, 5) * math.comb(BACK_SIZE, 2)
+    return math.log(combinations) / 7
+
+
+def gate_decision(
+    losses: list[float], max_false_pass: float
+) -> dict[str, Any]:
+    """Pass only when unseen draws are predicted clearly better than chance.
+
+    Each loss is the mean over the seven numbers of a draw, so the summed gap
+    is the log likelihood ratio of random picks to the model. If draws are
+    random, that ratio favours the model by a factor of 1 / p with probability
+    at most p, whatever shape the losses have. A standard-error rule does not
+    hold here: a model that starves a few combinations looks better than
+    random until one of them is drawn.
+    """
+    if not 0 < max_false_pass < 1:
+        raise ValueError("max_false_pass must be between 0 and 1")
+    if len(losses) < 2 or not all(math.isfinite(value) for value in losses):
+        raise ValueError("The random gate needs at least two finite losses")
+    uniform = uniform_number_nll()
+    gaps = [value - uniform for value in losses]
+    mean = sum(gaps) / len(gaps)
+    variance = sum((gap - mean) ** 2 for gap in gaps) / (len(gaps) - 1)
+    error = math.sqrt(variance / len(gaps))
+    return {
+        "passed": -7 * sum(gaps) >= math.log(1 / max_false_pass),
+        "lossGapVsRandom": mean,
+        "standardError": error,
+        "logLikelihoodRatio": -7 * sum(gaps),
+        "maxFalsePass": max_false_pass,
+        "draws": len(losses),
+    }
+
+
+def evaluate_random_gate(
+    data_path: Path,
+    checkpoint_path: Path,
+    manifest_path: Path,
+    max_false_pass: float,
+) -> dict[str, Any]:
+    """Compare a held-out checkpoint with random picks on the unseen draws."""
+    draws = json.loads(data_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest["source_sha256"] != file_sha256(data_path):
+        raise ValueError("Gate manifest does not match the current dataset")
+    training_draws = int(manifest["draw_count"])
+    holdout_draws = int(manifest["holdout_draw_count"])
+    if holdout_draws < 2 or training_draws + holdout_draws != len(draws):
+        raise ValueError("Gate checkpoint was not trained with a holdout")
+    if draws[training_draws - 1]["date"] != manifest["date_to"]:
+        raise ValueError("Gate training cutoff does not match the dataset")
+    torch.set_num_threads(1)
+    model = AneLotteryModel(*load_checkpoint(checkpoint_path))
+    report = evaluate_range(model, draws, training_draws, len(draws))
+    return {
+        **gate_decision(
+            [detail["maskedNumberNll"] for detail in report["details"]],
+            max_false_pass,
+        ),
+        "fromIssue": report["fromIssue"],
+        "toIssue": report["toIssue"],
+        "averageTotalHits": report["model"]["totalHits"],
+        "randomTotalHits": report["randomExpected"]["totalHits"],
+        "checkpointSha256": file_sha256(checkpoint_path),
+    }
+
+
 def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 

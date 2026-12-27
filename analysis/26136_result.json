@@ -35,8 +35,10 @@
   },
   "predictionRecord": "predictions/26136.json",
   "prizeTier": "七等奖",
+  "prizeYuan": 5,
   "ruleSource": "https://static.sporttery.cn/res_1_0/cmsv2/upload/docfile/202601/1511220935li.pdf",
   "ruleVersion": "dlt-2026-seven-tiers",
   "schemaVersion": 1,
+  "stakeYuan": 2,
   "totalHits": 2
 }

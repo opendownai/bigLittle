@@ -18,7 +18,11 @@
   ],
   "ane": {
     "steps": 4000,
-    "holdoutDraws": 0
+    "holdoutDraws": 0,
+    "randomGate": {
+      "holdoutDraws": 72,
+      "maxFalsePass": 0.001
+    }
   },
   "git": {
     "enabled": true,

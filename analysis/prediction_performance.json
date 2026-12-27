@@ -65,6 +65,24 @@
     "26147",
     "26148"
   ],
+  "ledger": {
+    "averageTotalHits": 1.1935483870967742,
+    "netYuan": -95,
+    "predictions": 62,
+    "prizePendingIssues": [],
+    "prizeYuan": 29,
+    "stakeYuan": 124
+  },
+  "ledgerByMethod": {
+    "ane_autoregressive_masked": {
+      "averageTotalHits": 1.1935483870967742,
+      "netYuan": -95,
+      "predictions": 62,
+      "prizePendingIssues": [],
+      "prizeYuan": 29,
+      "stakeYuan": 124
+    }
+  },
   "schemaVersion": 1,
   "tierCounts": {
     "七等奖": 5,
