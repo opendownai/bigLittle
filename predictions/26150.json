@@ -1,0 +1,69 @@
+{
+  "generatedAt": "2026-12-29T00:31:21.970744+00:00",
+  "input": {
+    "calendarYears": 3,
+    "dataSha256": "520477a9e447fe94337ab6c9041a4afdf18f2a44edb4ecd9a34e514c3fd7318a",
+    "drawCount": 451,
+    "latestDate": "2026-12-28",
+    "latestIssue": "26149"
+  },
+  "issue": "26150",
+  "model": {
+    "checkpointSha256": "8a1ed447ff22e8f51f9a38d03b94b148d76326e5fc7c8c74d99371550f69ba59",
+    "config": {
+      "dim": 64,
+      "heads": 4,
+      "hidden": 128,
+      "layers": 2,
+      "sequence": 64,
+      "step": 4000,
+      "vocab": 48
+    },
+    "trainingDataSha256": "2d0b7d0752f83a21350c743215f739f5d33afbdc13ea813fc22cb0b8ba5d2824"
+  },
+  "modelPick": {
+    "back": [
+      1,
+      8
+    ],
+    "front": [
+      2,
+      6,
+      10,
+      18,
+      26
+    ],
+    "method": "ane_autoregressive_masked"
+  },
+  "prediction": {
+    "back": [
+      3,
+      9
+    ],
+    "front": [
+      5,
+      7,
+      15,
+      18,
+      24
+    ],
+    "method": "random_seeded"
+  },
+  "randomGate": {
+    "averageTotalHits": 1.0972222222222223,
+    "checkpointSha256": "7e745e95292cdb835dcd96eb24b303ddd7c6ce0c88c7b49851c2ee55a933798f",
+    "draws": 72,
+    "fromIssue": "26078",
+    "logLikelihoodRatio": -46.331666971540116,
+    "lossGapVsRandom": 0.09192791065781769,
+    "maxFalsePass": 0.001,
+    "passed": false,
+    "randomTotalHits": 1.0476190476190477,
+    "standardError": 0.013829859046026915,
+    "toIssue": "26149"
+  },
+  "recordPath": "predictions/26150.json",
+  "scheduledDateEstimate": "2026-12-30",
+  "schemaVersion": 1,
+  "status": "pending"
+}

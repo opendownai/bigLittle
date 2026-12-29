@@ -1,6 +1,6 @@
 {
-  "averageTotalHits": 1.1935483870967742,
-  "evaluatedPredictions": 62,
+  "averageTotalHits": 1.1746031746031746,
+  "evaluatedPredictions": 63,
   "issues": [
     "26085",
     "26086",
@@ -63,30 +63,31 @@
     "26145",
     "26146",
     "26147",
-    "26148"
+    "26148",
+    "26149"
   ],
   "ledger": {
-    "averageTotalHits": 1.1935483870967742,
-    "netYuan": -95,
-    "predictions": 62,
+    "averageTotalHits": 1.1746031746031746,
+    "netYuan": -97,
+    "predictions": 63,
     "prizePendingIssues": [],
     "prizeYuan": 29,
-    "stakeYuan": 124
+    "stakeYuan": 126
   },
   "ledgerByMethod": {
     "ane_autoregressive_masked": {
-      "averageTotalHits": 1.1935483870967742,
-      "netYuan": -95,
-      "predictions": 62,
+      "averageTotalHits": 1.1746031746031746,
+      "netYuan": -97,
+      "predictions": 63,
       "prizePendingIssues": [],
       "prizeYuan": 29,
-      "stakeYuan": 124
+      "stakeYuan": 126
     }
   },
   "schemaVersion": 1,
   "tierCounts": {
     "七等奖": 5,
-    "未中奖": 57
+    "未中奖": 58
   },
   "winningPredictions": 5
 }
