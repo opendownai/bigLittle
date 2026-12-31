@@ -1,0 +1,44 @@
+{
+  "actual": {
+    "back": [
+      8,
+      9
+    ],
+    "front": [
+      2,
+      5,
+      23,
+      32,
+      35
+    ]
+  },
+  "actualDataSha256": "1a4fedab632ab6d3ae2e34e311ea38b86e35ed42467b45e0826545edb74452e2",
+  "backHits": 1,
+  "condition": "1+1",
+  "drawDate": "2026-12-30",
+  "evaluatedAt": "2026-12-31T00:30:19.542137+00:00",
+  "frontHits": 1,
+  "issue": "26150",
+  "prediction": {
+    "back": [
+      3,
+      9
+    ],
+    "front": [
+      5,
+      7,
+      15,
+      18,
+      24
+    ],
+    "method": "random_seeded"
+  },
+  "predictionRecord": "predictions/26150.json",
+  "prizeTier": null,
+  "prizeYuan": 0,
+  "ruleSource": "https://static.sporttery.cn/res_1_0/cmsv2/upload/docfile/202601/1511220935li.pdf",
+  "ruleVersion": "dlt-2026-seven-tiers",
+  "schemaVersion": 1,
+  "stakeYuan": 2,
+  "totalHits": 2
+}

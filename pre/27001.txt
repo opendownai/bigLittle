@@ -1,0 +1,15 @@
+Lottery Prediction
+Generated on: 2026-12-31
+For draw: 27001
+Scheduled date estimate: 2027-01-02 (休市日除外)
+Based on data through: 26150 (2026-12-30)
+Data SHA-256: 1a4fedab632ab6d3ae2e34e311ea38b86e35ed42467b45e0826545edb74452e2
+Model SHA-256: c9f328c9ddf533f9c5ad165a079ef29126850c9aca41221217ab72c8b6fa53c6
+Method: random_seeded
+
+ 1. 04 09 17 20 24 + 05 06 (random_seeded)
+
+随机检验: 模型没有明显好过随机，本期用随机号（最近 72 期，与随机的差距 +0.0904 ± 0.0137，负数才算更好）
+模型原本选的号: 02 06 10 18 26 + 01 08
+
+This record was generated before the target draw. After the draw, write a separate result analysis and do not replace these numbers.
